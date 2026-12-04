@@ -1,0 +1,332 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedOwner(userId) {
+      return isSignedIn()
+        && request.auth.token.email_verified == true
+        && request.auth.uid == userId;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isValidDateKey(key) {
+      return key is string && key.size() == 10 && key.matches('^\\d{4}-\\d{2}-\\d{2}$');
+    }
+
+    function isValidOptionalDateKey(key) {
+      return key is string && key.size() <= 10 && (key == '' || key.matches('^\\d{4}-\\d{2}-\\d{2}$'));
+    }
+
+    function isValidSymptomsList(symptoms) {
+      return symptoms is list
+        && symptoms.size() <= 8
+        && (symptoms.size() == 0 || (symptoms[0] is string && symptoms[0].size() <= 40));
+    }
+
+    function isValidPreferences(data, userId) {
+      return data.keys().hasAll([
+          'userId',
+          'alarmEnabled',
+          'alarmLeadMinutes',
+          'breakIntervalMinutes',
+          'dailyWorkGoalMinutes',
+          'dailyExerciseGoalMinutes',
+          'dailyScreenLimitMinutes',
+          'cycleTrackingEnabled',
+          'cycleLengthDays',
+          'periodLengthDays',
+          'lastPeriodStart',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'userId',
+          'alarmEnabled',
+          'alarmLeadMinutes',
+          'breakIntervalMinutes',
+          'dailyWorkGoalMinutes',
+          'dailyExerciseGoalMinutes',
+          'dailyScreenLimitMinutes',
+          'cycleTrackingEnabled',
+          'cycleLengthDays',
+          'periodLengthDays',
+          'lastPeriodStart',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.userId is string && data.userId == userId && data.userId == request.auth.uid
+        && data.alarmEnabled is bool
+        && data.alarmLeadMinutes is number && data.alarmLeadMinutes >= 0 && data.alarmLeadMinutes <= 120
+        && data.breakIntervalMinutes is number && data.breakIntervalMinutes >= 15 && data.breakIntervalMinutes <= 240
+        && data.dailyWorkGoalMinutes is number && data.dailyWorkGoalMinutes >= 30 && data.dailyWorkGoalMinutes <= 960
+        && data.dailyExerciseGoalMinutes is number && data.dailyExerciseGoalMinutes >= 5 && data.dailyExerciseGoalMinutes <= 360
+        && data.dailyScreenLimitMinutes is number && data.dailyScreenLimitMinutes >= 30 && data.dailyScreenLimitMinutes <= 960
+        && data.cycleTrackingEnabled is bool
+        && data.cycleLengthDays is number && data.cycleLengthDays >= 18 && data.cycleLengthDays <= 45
+        && data.periodLengthDays is number && data.periodLengthDays >= 2 && data.periodLengthDays <= 12
+        && isValidOptionalDateKey(data.lastPeriodStart)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidNote(data, userId) {
+      return data.keys().hasAll(['userId', 'title', 'content', 'category', 'pinned', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['userId', 'title', 'content', 'category', 'pinned', 'createdAt', 'updatedAt'])
+        && data.userId is string && data.userId == userId && data.userId == request.auth.uid
+        && data.title is string && data.title.size() >= 1 && data.title.size() <= 200
+        && data.content is string && data.content.size() <= 20000
+        && data.category is string && data.category in ['Work', 'Meeting', 'Personal', 'Idea']
+        && data.pinned is bool
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidReminder(data, userId) {
+      return data.keys().hasAll(['userId', 'title', 'dueAtMs', 'repeat', 'alarmEnabled', 'completed', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['userId', 'title', 'dueAtMs', 'repeat', 'alarmEnabled', 'completed', 'createdAt', 'updatedAt'])
+        && data.userId is string && data.userId == userId && data.userId == request.auth.uid
+        && data.title is string && data.title.size() >= 1 && data.title.size() <= 200
+        && data.dueAtMs is number && data.dueAtMs >= 0
+        && data.repeat is string && data.repeat in ['none', 'daily', 'weekdays']
+        && data.alarmEnabled is bool
+        && data.completed is bool
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidHealthLog(data, userId, dateKey) {
+      return data.keys().hasAll([
+          'userId',
+          'dateKey',
+          'workMinutes',
+          'screenMinutes',
+          'waterGlasses',
+          'flowLevel',
+          'mood',
+          'symptoms',
+          'notes',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'userId',
+          'dateKey',
+          'workMinutes',
+          'screenMinutes',
+          'waterGlasses',
+          'flowLevel',
+          'mood',
+          'symptoms',
+          'notes',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.userId is string && data.userId == userId && data.userId == request.auth.uid
+        && data.dateKey is string && data.dateKey == dateKey && isValidDateKey(data.dateKey)
+        && data.workMinutes is number && data.workMinutes >= 0 && data.workMinutes <= 1440
+        && data.screenMinutes is number && data.screenMinutes >= 0 && data.screenMinutes <= 1440
+        && data.waterGlasses is number && data.waterGlasses >= 0 && data.waterGlasses <= 40
+        && data.flowLevel is string && data.flowLevel in ['none', 'spotting', 'light', 'medium', 'heavy']
+        && data.mood is string && data.mood.size() <= 60
+        && isValidSymptomsList(data.symptoms)
+        && data.notes is string && data.notes.size() <= 2000
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidExercise(data, userId) {
+      return data.keys().hasAll(['userId', 'dateKey', 'activity', 'durationMinutes', 'intensity', 'notes', 'createdAt'])
+        && data.keys().hasOnly(['userId', 'dateKey', 'activity', 'durationMinutes', 'intensity', 'notes', 'createdAt'])
+        && data.userId is string && data.userId == userId && data.userId == request.auth.uid
+        && isValidDateKey(data.dateKey)
+        && data.activity is string && data.activity.size() >= 1 && data.activity.size() <= 80
+        && data.durationMinutes is number && data.durationMinutes >= 1 && data.durationMinutes <= 600
+        && data.intensity is string && data.intensity in ['light', 'moderate', 'vigorous']
+        && data.notes is string && data.notes.size() <= 500
+        && data.createdAt is timestamp;
+    }
+
+    function isValidEventAlarm(data, userId, alarmId) {
+      return data.keys().hasAll(['userId', 'eventId', 'leadMinutes', 'muted', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['userId', 'eventId', 'leadMinutes', 'muted', 'createdAt', 'updatedAt'])
+        && data.userId is string && data.userId == userId && data.userId == request.auth.uid
+        && data.eventId is string && data.eventId == alarmId && data.eventId.size() >= 1 && data.eventId.size() <= 128
+        && data.leadMinutes is number && data.leadMinutes >= 0 && data.leadMinutes <= 120
+        && data.muted is bool
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    match /users/{userId}/preferences/{prefId} {
+      allow get: if isVerifiedOwner(userId) && isValidId(userId) && isValidId(prefId);
+      allow list: if isVerifiedOwner(userId) && existing().userId == request.auth.uid;
+      allow create: if isVerifiedOwner(userId)
+        && isValidId(userId)
+        && isValidId(prefId)
+        && isValidPreferences(incoming(), userId)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isVerifiedOwner(userId)
+        && isValidId(userId)
+        && isValidId(prefId)
+        && isValidPreferences(incoming(), userId)
+        && incoming().userId == existing().userId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'alarmEnabled',
+          'alarmLeadMinutes',
+          'breakIntervalMinutes',
+          'dailyWorkGoalMinutes',
+          'dailyExerciseGoalMinutes',
+          'dailyScreenLimitMinutes',
+          'cycleTrackingEnabled',
+          'cycleLengthDays',
+          'periodLengthDays',
+          'lastPeriodStart',
+          'updatedAt'
+        ]);
+      allow delete: if isVerifiedOwner(userId) && isValidId(userId) && isValidId(prefId);
+    }
+
+    match /users/{userId}/notes/{noteId} {
+      allow get: if isVerifiedOwner(userId) && isValidId(userId) && isValidId(noteId);
+      allow list: if isVerifiedOwner(userId) && existing().userId == request.auth.uid;
+      allow create: if isVerifiedOwner(userId)
+        && isValidId(userId)
+        && isValidId(noteId)
+        && isValidNote(incoming(), userId)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isVerifiedOwner(userId)
+        && isValidId(userId)
+        && isValidId(noteId)
+        && isValidNote(incoming(), userId)
+        && incoming().userId == existing().userId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'title',
+          'content',
+          'category',
+          'pinned',
+          'updatedAt'
+        ]);
+      allow delete: if isVerifiedOwner(userId) && isValidId(userId) && isValidId(noteId);
+    }
+
+    match /users/{userId}/reminders/{reminderId} {
+      allow get: if isVerifiedOwner(userId) && isValidId(userId) && isValidId(reminderId);
+      allow list: if isVerifiedOwner(userId) && existing().userId == request.auth.uid;
+      allow create: if isVerifiedOwner(userId)
+        && isValidId(userId)
+        && isValidId(reminderId)
+        && isValidReminder(incoming(), userId)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isVerifiedOwner(userId)
+        && isValidId(userId)
+        && isValidId(reminderId)
+        && isValidReminder(incoming(), userId)
+        && incoming().userId == existing().userId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'title',
+          'dueAtMs',
+          'repeat',
+          'alarmEnabled',
+          'completed',
+          'updatedAt'
+        ]);
+      allow delete: if isVerifiedOwner(userId) && isValidId(userId) && isValidId(reminderId);
+    }
+
+    match /users/{userId}/healthLogs/{dateKey} {
+      allow get: if isVerifiedOwner(userId) && isValidId(userId) && isValidDateKey(dateKey);
+      allow list: if isVerifiedOwner(userId) && existing().userId == request.auth.uid;
+      allow create: if isVerifiedOwner(userId)
+        && isValidId(userId)
+        && isValidDateKey(dateKey)
+        && isValidHealthLog(incoming(), userId, dateKey)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isVerifiedOwner(userId)
+        && isValidId(userId)
+        && isValidDateKey(dateKey)
+        && isValidHealthLog(incoming(), userId, dateKey)
+        && incoming().userId == existing().userId
+        && incoming().dateKey == existing().dateKey
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'workMinutes',
+          'screenMinutes',
+          'waterGlasses',
+          'flowLevel',
+          'mood',
+          'symptoms',
+          'notes',
+          'updatedAt'
+        ]);
+      allow delete: if isVerifiedOwner(userId) && isValidId(userId) && isValidDateKey(dateKey);
+    }
+
+    match /users/{userId}/exercises/{exerciseId} {
+      allow get: if isVerifiedOwner(userId) && isValidId(userId) && isValidId(exerciseId);
+      allow list: if isVerifiedOwner(userId) && existing().userId == request.auth.uid;
+      allow create: if isVerifiedOwner(userId)
+        && isValidId(userId)
+        && isValidId(exerciseId)
+        && isValidExercise(incoming(), userId)
+        && incoming().createdAt == request.time;
+      allow update: if false;
+      allow delete: if isVerifiedOwner(userId) && isValidId(userId) && isValidId(exerciseId);
+    }
+
+    match /users/{userId}/eventAlarms/{alarmId} {
+      allow get: if isVerifiedOwner(userId) && isValidId(userId) && isValidId(alarmId);
+      allow list: if isVerifiedOwner(userId) && existing().userId == request.auth.uid;
+      allow create: if isVerifiedOwner(userId)
+        && isValidId(userId)
+        && isValidId(alarmId)
+        && isValidEventAlarm(incoming(), userId, alarmId)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isVerifiedOwner(userId)
+        && isValidId(userId)
+        && isValidId(alarmId)
+        && isValidEventAlarm(incoming(), userId, alarmId)
+        && incoming().userId == existing().userId
+        && incoming().eventId == existing().eventId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'leadMinutes',
+          'muted',
+          'updatedAt'
+        ]);
+      allow delete: if isVerifiedOwner(userId) && isValidId(userId) && isValidId(alarmId);
+    }
+  }
+}

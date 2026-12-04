@@ -1,0 +1,156 @@
+{
+  "entities": {
+    "WorkspacePreferences": {
+      "title": "WorkspacePreferences",
+      "description": "Per-user workspace alarm, health goal, and optional cycle tracking preferences.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "maxLength": 128 },
+        "alarmEnabled": { "type": "boolean" },
+        "alarmLeadMinutes": { "type": "number" },
+        "breakIntervalMinutes": { "type": "number" },
+        "dailyWorkGoalMinutes": { "type": "number" },
+        "dailyExerciseGoalMinutes": { "type": "number" },
+        "dailyScreenLimitMinutes": { "type": "number" },
+        "cycleTrackingEnabled": { "type": "boolean" },
+        "cycleLengthDays": { "type": "number" },
+        "periodLengthDays": { "type": "number" },
+        "lastPeriodStart": { "type": "string", "maxLength": 10, "pattern": "^(|\\d{4}-\\d{2}-\\d{2})$" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "userId",
+        "alarmEnabled",
+        "alarmLeadMinutes",
+        "breakIntervalMinutes",
+        "dailyWorkGoalMinutes",
+        "dailyExerciseGoalMinutes",
+        "dailyScreenLimitMinutes",
+        "cycleTrackingEnabled",
+        "cycleLengthDays",
+        "periodLengthDays",
+        "lastPeriodStart",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "WorkspaceNote": {
+      "title": "WorkspaceNote",
+      "description": "Personal or meeting note stored in the user's private workspace.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "maxLength": 128 },
+        "title": { "type": "string", "minLength": 1, "maxLength": 200 },
+        "content": { "type": "string", "maxLength": 20000 },
+        "category": { "type": "string", "enum": ["Work", "Meeting", "Personal", "Idea"] },
+        "pinned": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "title", "content", "category", "pinned", "createdAt", "updatedAt"]
+    },
+    "WorkspaceReminder": {
+      "title": "WorkspaceReminder",
+      "description": "Timed reminder with optional alarm and recurrence.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "maxLength": 128 },
+        "title": { "type": "string", "minLength": 1, "maxLength": 200 },
+        "dueAtMs": { "type": "number" },
+        "repeat": { "type": "string", "enum": ["none", "daily", "weekdays"] },
+        "alarmEnabled": { "type": "boolean" },
+        "completed": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "title", "dueAtMs", "repeat", "alarmEnabled", "completed", "createdAt", "updatedAt"]
+    },
+    "DailyHealthLog": {
+      "title": "DailyHealthLog",
+      "description": "Daily work duration, screen time, hydration, and optional cycle/symptom log.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "maxLength": 128 },
+        "dateKey": { "type": "string", "maxLength": 10, "pattern": "^\\d{4}-\\d{2}-\\d{2}$" },
+        "workMinutes": { "type": "number" },
+        "screenMinutes": { "type": "number" },
+        "waterGlasses": { "type": "number" },
+        "flowLevel": { "type": "string", "enum": ["none", "spotting", "light", "medium", "heavy"] },
+        "mood": { "type": "string", "maxLength": 60 },
+        "symptoms": { "type": "array" },
+        "notes": { "type": "string", "maxLength": 2000 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "userId",
+        "dateKey",
+        "workMinutes",
+        "screenMinutes",
+        "waterGlasses",
+        "flowLevel",
+        "mood",
+        "symptoms",
+        "notes",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "ExerciseEntry": {
+      "title": "ExerciseEntry",
+      "description": "Individual exercise or movement session logged by the user.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "maxLength": 128 },
+        "dateKey": { "type": "string", "maxLength": 10, "pattern": "^\\d{4}-\\d{2}-\\d{2}$" },
+        "activity": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "durationMinutes": { "type": "number" },
+        "intensity": { "type": "string", "enum": ["light", "moderate", "vigorous"] },
+        "notes": { "type": "string", "maxLength": 500 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "dateKey", "activity", "durationMinutes", "intensity", "notes", "createdAt"]
+    },
+    "EventAlarmOverride": {
+      "title": "EventAlarmOverride",
+      "description": "Per-Google-Calendar-event custom alarm lead time or mute state.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "maxLength": 128 },
+        "eventId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "leadMinutes": { "type": "number" },
+        "muted": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "eventId", "leadMinutes", "muted", "createdAt", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}/preferences/{prefId}": {
+      "schema": { "$ref": "#/entities/WorkspacePreferences" },
+      "description": "User workspace preferences document."
+    },
+    "/users/{userId}/notes/{noteId}": {
+      "schema": { "$ref": "#/entities/WorkspaceNote" },
+      "description": "User personal and meeting notes."
+    },
+    "/users/{userId}/reminders/{reminderId}": {
+      "schema": { "$ref": "#/entities/WorkspaceReminder" },
+      "description": "User timed reminders."
+    },
+    "/users/{userId}/healthLogs/{dateKey}": {
+      "schema": { "$ref": "#/entities/DailyHealthLog" },
+      "description": "User daily health and rhythm logs keyed by YYYY-MM-DD."
+    },
+    "/users/{userId}/exercises/{exerciseId}": {
+      "schema": { "$ref": "#/entities/ExerciseEntry" },
+      "description": "User exercise session entries."
+    },
+    "/users/{userId}/eventAlarms/{alarmId}": {
+      "schema": { "$ref": "#/entities/EventAlarmOverride" },
+      "description": "Per-event calendar alarm overrides."
+    }
+  }
+}

@@ -1,0 +1,6 @@
+{
+  "name": "Daybreak Inbox",
+  "description": "Morning inbox triage dashboard connected to Gmail that groups recent threads into Action Needed, Waiting on Reply, and FYI newsletters.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
